@@ -10,7 +10,7 @@ Quito, Ecuador · 2026
 
 | | |
 |---|---|
-| **Autor** | Steeven Quezada |
+| **Autor** | Bryan Steeven Quezada Herrera |
 | **Tutor** | Alejandro Proaño |
 | **Programa** | Maestría en Ciencia de Datos |
 | **Estado** | En desarrollo |
@@ -28,14 +28,14 @@ El sistema es evaluado sobre el dataset Fake & Real News (Kaggle) y validado med
 
 ## Objetivos
 
-**General:** Desarrollar un sistema integral de detección automática de noticias falsas que integre modelos Transformer, análisis de patrones lingüísticos y técnicas de explicabilidad en IA, evaluado sobre múltiples datasets públicos de referencia y validado sobre contenido ecuatoriano.
+**General:** Desarrollar y evaluar un sistema de detección y análisis de noticias falsas que combine modelos clásicos y Transformer, técnicas de explicabilidad y un corpus ecuatoriano, y medir cuánto de su desempeño depende de la fuente, del estilo y del dominio de los datos.
 
 **Específicos:**
 1. Diseñar y ejecutar un pipeline completo de preprocesamiento y análisis exploratorio de noticias etiquetadas.
 2. Implementar y comparar modelos de clasificación desde enfoques clásicos (TF-IDF + ML) hasta arquitecturas avanzadas (BERT).
 3. Aplicar técnicas de Explainable AI (SHAP, LIME) para identificar patrones lingüísticos asociados a la desinformación.
-4. Construir un corpus original de verificaciones ecuatorianas mediante web scraping de fuentes certificadas.
-5. Desarrollar un dashboard interactivo que permita clasificar noticias en tiempo real con explicaciones visuales.
+4. Construir un corpus original de verificaciones ecuatorianas a partir de Ecuador Chequea, mediante la API REST de su sitio.
+5. Desarrollar un dashboard interactivo que permita clasificar textos, explicar las predicciones y explorar los temas del corpus.
 
 ---
 
@@ -54,9 +54,9 @@ fake-news-detection-ecuador/
 │   ├── 02_preprocesamiento.ipynb           # Pipeline NLP - 3 enfoques
 │   ├── 03_modelos_baseline.ipynb           # SVM | LR | NB | RF
 │   ├── 04_bert_finetuning.ipynb            # BERT base GPU T4 - inglés
-│   ├── 05_evaluacion_generalizacion.ipynb  # Generalización - fuera del dominio
+│   ├── 05_evaluacion_generalizacion.ipynb  # Prueba externa: 50 AG News + 50 generadas con LLM
 │   ├── 06_xai_shap_lime.ipynb              # SHAP y LIME - explicabilidad
-│   ├── 07_corpus_ecuatoriano.ipynb         # Corpus Ecuador Chequea 1,500+ verificaciones
+│   ├── 07_corpus_ecuatoriano.ipynb         # Corpus Ecuador Chequea: 3,799 descargados, 1,543 etiquetados
 │   ├── 08_bert_finetuning_ecuador.ipynb    # BERT multilingüe corpus Ecuador
 │   ├── 09_analisis_linguistico_ecuador.ipynb  # LDA - 8 tópicos corpus Ecuador
 │   ├── 10_bert_pesos_por_clase_cv.ipynb    # BERT con pesos por clase, validación cruzada y líneas base
@@ -64,7 +64,7 @@ fake-news-detection-ecuador/
 │   └── 12_bert_sin_veredicto_cv.ipynb      # BERT sin palabras de veredicto, mismas particiones del cuaderno 10
 │
 ├── references/
-│   └── references.bib                      # Referencias bibliográficas (BibTeX)
+│   └── references.bib                      # Referencias del artículo (BibTeX, 16 entradas)
 │
 ├── reports/                                # Visualizaciones del EDA y modelos (PNG)
 │   ├── pdf/                                # Figuras del artículo en PDF vectorial (cuaderno 11)
@@ -82,7 +82,7 @@ fake-news-detection-ecuador/
 │   ├── 12_shap_direccion.png
 │   ├── 13_corpus_ecuatoriano.png
 │   ├── 14_bert_corpus_ecuatoriano.png
-│   ├── 15_bert_ecuador_resultados.png
+│   ├── 15_bert_ecuador_resultados.png    # Comparación invalidada (ver notas de corrección en los cuadernos 07 y 08)
 │   ├── 16_lda_topicos_ecuador.png
 │   └── 17_lda_distribucion_topicos.png
 │
@@ -108,7 +108,8 @@ fake-news-detection-ecuador/
 │   └── config.toml                   # Tema del dashboard
 ├── .gitignore
 ├── README.md
-└── requirements.txt
+├── requirements.txt               # Dependencias principales
+└── requirements-lock.txt          # Versiones exactas del entorno (pip freeze)
 ```
 
 ---
@@ -117,6 +118,8 @@ fake-news-detection-ecuador/
 
 **Inglés (Fake & Real News y prueba externa)**
 
+Los modelos clásicos se evaluaron en una partición de prueba de 7,695 artículos; BERT, en una de 5,771.
+
 | Modelo | Enfoque | Accuracy | F1-score |
 |---|---|---|---|
 | Naive Bayes | Título+Texto | 94.71% | 0.9471 |
@@ -124,7 +127,7 @@ fake-news-detection-ecuador/
 | Random Forest | Título+Texto | 99.21% | 0.9921 |
 | SVM | Título+Texto | 99.45% | 0.9945 |
 | **BERT base (inglés)** | **Título+Texto** | **99.91%** | **0.9991** |
-| SVM (generalización externa) | AG News + LLM | 49.00% | - |
+| SVM (prueba externa) | AG News + LLM | 49.00% | 0.46 |
 
 **Español (corpus Ecuador Chequea, validación cruzada de 5 particiones)**
 
@@ -137,11 +140,11 @@ Solo el 14.5% de los 1,543 artículos es Verificado, así que responder siempre 
 | TF-IDF + SVM | 0.881 ± 0.010 | 0.687 ± 0.045 | 0.332 ± 0.093 |
 | **BERT multilingüe con pesos por clase** | 0.843 ± 0.040 | **0.735 ± 0.043** | **0.695 ± 0.082** |
 
-Con pesos por clase, el BERT empata con la regresión logística en F1 macro y detecta más contenido verificado, a costa de más falsas alarmas. La primera versión del BERT, sin pesos y evaluada en una sola partición de 232 artículos, tuvo F1 macro 0.63 y recall de Verificado 0.26.
+Con pesos por clase, el BERT empata con la regresión logística en F1 macro y detecta más contenido verificado, a costa de más falsas alarmas. La primera versión del BERT, sin pesos y evaluada en una sola partición de 232 artículos, tuvo F1 macro 0.63 y recall de Verificado 0.26; como se evaluó de otra forma, no se compara directamente con esta tabla.
 
 **Dependencia del vocabulario de veredicto (corpus Ecuador Chequea)**
 
-Las etiquetas se asignaron con reglas de palabras clave aplicadas al propio texto (cuaderno 07). Se repitió la validación cruzada quitando esas palabras (cuadernos 11 y 12):
+Las etiquetas se asignaron con reglas de palabras clave aplicadas al propio texto (cuaderno 07), y el 97% de los artículos (1,503 de 1,543) contiene esas palabras. Se repitió la validación cruzada quitando esas palabras (cuadernos 11 y 12):
 
 | Modelo | Entrada | F1 macro | Recall de Verificado |
 |---|---|---|---|
@@ -150,14 +153,16 @@ Las etiquetas se asignaron con reglas de palabras clave aplicadas al propio text
 | BERT multilingüe | Texto completo | 0.735 | 0.695 |
 | BERT multilingüe | Sin veredicto | 0.715 | 0.659 |
 
-En el BERT la caída de F1 macro (0.020) no se distingue del ruido entre particiones (prueba t pareada, p = 0.52); la regresión logística baja más. Es una sola corrida, y quitar esas palabras no elimina otras pistas del estilo de las verificaciones. La regresión logística aparece con 0.718 en esta ejecución local y con 0.720 en el cuaderno 10 (Colab).
+En el BERT la caída de F1 macro (0.020) no se distingue del ruido entre particiones (prueba t pareada, p = 0.52 en F1 macro y p = 0.08 en recall; celda al final del cuaderno 12); la regresión logística baja más. Es una sola corrida, y quitar esas palabras no elimina otras pistas del estilo de las verificaciones. La regresión logística aparece con 0.718 en esta ejecución local y con 0.720 en el cuaderno 10 (Colab).
 
 ---
 
 ## Limitaciones conocidas
 
 - **Dominio:** Fake & Real News es política de EE. UU. de 2016 y 2017. Fuera de ese dominio, el SVM baja de 99.45% a 49.00% de accuracy.
-- **Fuente y estilo:** en el análisis con SHAP, la palabra "reuters" pesa unas tres veces más que cualquier otra (0.2282 contra 0.0779). El modelo aprendió la fuente y el estilo de redacción, no la veracidad.
+- **Fuente y estilo:** en el análisis con SHAP, la palabra "reuters" pesa 2.93 veces más que la siguiente (0.2282 contra 0.0779). Al quitar la fuente de un texto con estilo de agencia, la probabilidad de "real" baja de 91.0% a 73.6% (LIME). El modelo aprendió la fuente y el estilo de redacción, no la veracidad.
+- **Prueba externa:** tiene solo 100 noticias, y las 50 falsas se generaron con un único modelo de lenguaje y una sola instrucción.
+- **Explicabilidad:** SHAP y LIME se aplicaron solo al SVM en inglés, no al modelo en español.
 - **Español:** el corpus es pequeño y desbalanceado (14.5% Verificado), y los modelos se entrenaron con el texto de las verificaciones, no con afirmaciones sueltas.
 - **Etiquetas:** las del corpus ecuatoriano se asignaron con reglas de palabras clave y no se midió cuántas son incorrectas. Además, se descartó el 59% de los artículos descargados (2,256 de 3,799) por no tener una etiqueta clara.
 - **Plataformas:** las verificaciones mencionan Facebook (58.2%), Twitter/X (39.3%) y TikTok (26.2%), pero eso mide menciones en el texto, no el canal por el que circuló el contenido.
@@ -198,6 +203,13 @@ pip install -r requirements.txt
 python -m spacy download en_core_web_sm
 ```
 
+Hay dos archivos de dependencias:
+
+- **`requirements.txt`:** las librerías principales, sin versión fija. Es la opción recomendada para instalar el proyecto en cualquier sistema.
+- **`requirements-lock.txt`:** las versiones exactas del entorno con el que se ejecutaron los cuadernos (generado con `pip freeze` en Windows 11 con Python 3.14). Sirve para reproducir los resultados con las mismas versiones: `pip install -r requirements-lock.txt`. Incluye paquetes propios de Windows, como `pywinpty`, que pueden fallar en macOS o Linux; en esos sistemas conviene usar `requirements.txt`.
+
+Los modelos BERT se entrenaron en Google Colab (GPU Tesla T4), con las versiones de librerías disponibles en Colab al momento del entrenamiento.
+
 ---
 
 ## Cómo correr el dashboard
@@ -215,7 +227,7 @@ python -m streamlit run dashboard/app.py
 El dashboard tiene cuatro secciones, en la barra lateral:
 
 - **Verificar:** detecta el idioma del texto y lo clasifica con el BERT correspondiente (BERT base en inglés: Falsa o Real; BERT multilingüe Ecuador en español: Desinformación o Verificado). Muestra las dos probabilidades y marca como poco concluyentes los resultados por debajo de 65%. En español muestra además los tres temas LDA más cercanos al texto; en inglés ofrece llevar el texto a la sección Explicar.
-- **Explicar:** resalta las palabras que empujaron la decisión del SVM con TF-IDF mediante LIME (precisión Rápida de 1,500 variantes o Completa de 5,000, con semilla fija 42) y muestra la importancia global de SHAP. Incluye un par de ejemplos, con y sin la fuente, para mostrar el sesgo hacia "Reuters". Funciona con texto en inglés.
+- **Explicar:** resalta las palabras que empujaron la decisión del SVM con TF-IDF mediante LIME (modo Rápido de 1,500 variantes o Completo de 5,000, con semilla fija 42) y muestra la importancia global de SHAP. Incluye un par de ejemplos, con y sin la fuente, para mostrar el sesgo hacia "Reuters". Funciona con texto en inglés.
 - **Temas:** los ocho temas del modelo LDA sobre el corpus ecuatoriano, con sus palabras clave, y una prueba para ver cómo se reparte un texto nuevo entre ellos.
 - **Datos:** cifras de los corpus, tablas de modelos en inglés y en español (con validación cruzada) y los gráficos del análisis.
 
@@ -230,20 +242,20 @@ Para mostrar el logo de la universidad, guarda la imagen como `dashboard/assets/
 - [x] Entorno configurado
 - [x] EDA completado
 - [x] Preprocesamiento NLP completado (3 enfoques)
-- [x] Marco Teórico redactado (7 trabajos principales)
+- [x] Revisión de la literatura (16 referencias verificadas)
 - [x] Modelos baseline completados (mejor: SVM)
 - [x] BERT fine-tuning completado en inglés
 - [x] Prueba de generalización externa (sesgo de dominio documentado)
 - [x] XAI implementado (SHAP + LIME)
-- [x] Corpus ecuatoriano construido (1,500+ verificaciones Ecuador Chequea)
+- [x] Corpus ecuatoriano construido (1,543 verificaciones etiquetadas de Ecuador Chequea)
 - [x] Evaluación del BERT en inglés sobre el corpus ecuatoriano (transferencia sin adaptación)
 - [x] Fine-tuning BERT multilingüe con pesos por clase en el corpus ecuatoriano (F1 macro 0.735, validación cruzada de 5 particiones)
 - [x] Análisis lingüístico LDA completado (8 tópicos corpus ecuatoriano)
 - [x] Dashboard Streamlit v1 (verificar, explicar, temas LDA, datos)
 - [x] Figuras del artículo en PDF vectorial (notebook 11) y notas de corrección en los cuadernos 06 a 09
 - [x] Chequeo de fuga de etiqueta con regresión logística y BERT (notebooks 11 y 12)
-- [ ] Artículo en Overleaf (formato USFQ, en redacción)
-- [ ] Dashboard deployed
+- [x] Borrador completo del artículo en Overleaf (formato IEEE de la USFQ)
+- [x] Dashboard en local (sin despliegue público; demostración en video)
 - [ ] Tesis entregada
 
 ---
