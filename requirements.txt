@@ -38,3 +38,8 @@ beautifulsoup4
 streamlit
 langdetect
 joblib
+
+# ================================
+# Validación del etiquetado (cuaderno 14)
+# ================================
+openpyxl

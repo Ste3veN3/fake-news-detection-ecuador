@@ -314,7 +314,7 @@ def annotate(texto: str, pesos: dict, neg_label: str, pos_label: str) -> str:
     return f'<div class="annot">{"".join(partes)}</div>{leyenda}'
 
 
-def top_words(pesos: dict, n: int = 8) -> str:
+def top_words(pesos: dict, n: int = 8, decimales: int = 2) -> str:
     items = sorted(pesos.items(), key=lambda kv: abs(kv[1]), reverse=True)[:n]
     if not items:
         return ""
@@ -325,7 +325,7 @@ def top_words(pesos: dict, n: int = 8) -> str:
         filas.append(
             f'<div class="row"><span class="name">{_esc(palabra)}</span>'
             f'<span class="bar" style="width:{abs(w) / max_w * 100:.0f}%;background:{color}"></span>'
-            f'<span class="num">{w:+.2f}</span></div>'
+            f'<span class="num">{w:+.{decimales}f}</span></div>'
         )
     return f'<div class="rows">{"".join(filas)}</div>'
 

@@ -72,6 +72,9 @@ STOP_CUSTOM_LDA = {
     "también", "además", "sino", "aunque", "embargo",
 }
 
+# Negaciones que se conservan al quitar stopwords en el ranking SHAP del BERT en español (notebook 13).
+NEGACIONES = {"no", "ni", "sin", "nunca", "nada", "ningún", "ninguna", "ninguno", "tampoco", "jamás"}
+
 # Precision de LIME: numero de variantes del texto que se evaluan.
 PRECISIONES = {
     "Rápida (1,500 variantes)": 1500,
@@ -235,6 +238,35 @@ def prob_real_svm(textos):
     return np.column_stack([1 - p1, p1])
 
 
+@st.cache_data(show_spinner=False)
+def shap_bert_es(n: int = 12):
+    """
+    Ranking SHAP global del BERT en español (notebook 13, reports/shap_bert_es_palabras.csv),
+    con el mismo filtro de la figura del artículo: sin stopwords (salvo negaciones) ni números.
+    Devuelve (hacia Desinformación, hacia Verificado) como {palabra: contribución media por
+    aparición}, o None si falta el CSV.
+    """
+    import nltk
+    import pandas as pd
+    from nltk.corpus import stopwords
+    ruta = REPORTS_DIR / "shap_bert_es_palabras.csv"
+    if not ruta.exists():
+        return None
+    nltk.download("stopwords", quiet=True)
+    stop = set(stopwords.words("spanish")) - NEGACIONES
+    g = pd.read_csv(ruta)
+    g["palabra"] = g["palabra"].astype(str)
+    g = g[~g["palabra"].isin(stop) & ~g["palabra"].str.isdigit()]
+
+    def a_dict(t):
+        return {(f"{p} (veredicto)" if v else p): float(c)
+                for p, c, v in zip(t["palabra"], t["shap_por_aparicion"], t["veredicto"])}
+
+    hacia_des = g.sort_values("shap_por_aparicion").head(n)
+    hacia_ver = g.sort_values("shap_por_aparicion", ascending=False).head(n)
+    return a_dict(hacia_des), a_dict(hacia_ver)
+
+
 def limpiar_texto_es(texto: str) -> str:
     """Misma limpieza del notebook 09, para que el LDA vea el texto como en el entrenamiento."""
     import re
@@ -334,6 +366,13 @@ def page_verificar():
         with der:
             if res["idioma"] == "es":
                 panel_temas(res["texto"])
+                md(ui.card_h3("Qué palabras pesaron", espacio=True))
+                md(ui.card_note(
+                    "Para el BERT en español se muestra el análisis global con SHAP: qué palabras "
+                    "empujan en general hacia cada clase, no la explicación de este texto en particular."
+                ))
+                if st.button("Ver qué aprendió el BERT en español", key="btn_ir_explicar_es", icon=":material/lightbulb:"):
+                    st.switch_page(PAG_EXPLICAR)
             else:
                 md(ui.card_h3("Qué palabras pesaron"))
                 md(ui.card_note(
@@ -424,6 +463,32 @@ def page_explicar():
             st.image(str(shap_img), caption="Las 20 variables más importantes según SHAP")
         else:
             st.info(f"No se encontró {shap_img.name} en la carpeta reports/.")
+
+    with st.container(key="card_general_es"):
+        md(ui.card_title(
+            "Qué aprendió el BERT en español",
+            "Análisis global con SHAP sobre 90 artículos de prueba del corpus de Ecuador Chequea "
+            "(primer fold). Las palabras de veredicto, como «falso» o «cierto», reciben solo el 1.41% "
+            "de la atribución: el modelo se apoya más en negaciones y en términos sobre la falta de "
+            "pruebas para Desinformación, y en fechas y verbos que narran hechos para Verificado.",
+        ))
+        ranking = shap_bert_es()
+        if ranking is None:
+            st.info("No se encontró shap_bert_es_palabras.csv en la carpeta reports/.")
+        else:
+            hacia_des, hacia_ver = ranking
+            izq, der = st.columns(2, gap="large")
+            with izq:
+                md(ui.card_h3("Hacia Desinformación"))
+                md(ui.top_words(hacia_des, n=12, decimales=3))
+            with der:
+                md(ui.card_h3("Hacia Verificado"))
+                md(ui.top_words(hacia_ver, n=12, decimales=3))
+            md(ui.card_note(
+                "Contribución SHAP media por aparición, en palabras presentes en al menos 5 artículos. "
+                "Se excluyen las stopwords, salvo las negaciones. Es un resumen del modelo en general, "
+                "no la explicación de un texto en particular."
+            ))
 
 
 def page_temas():

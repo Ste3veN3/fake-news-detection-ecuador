@@ -1,0 +1,4 @@
+﻿muestra,clase_automatica,n,correctas,errores,error_otra_clase,error_fuera_esquema,tasa_error,ic95_inf,ic95_sup
+A_retenido,Desinformación,30,30,0,0.0,0.0,0.0,0.0,0.113517091390478
+A_retenido,Verificado,30,22,8,7.0,1.0,0.26666666666666666,0.14182495553910618,0.4444830204431169
+B_descartado,Descartado,40,4,36,,,0.9,0.7694792561952611,0.9604211124044252

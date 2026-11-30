@@ -47,7 +47,7 @@ fake-news-detection-ecuador/
 ├── data/
 │   ├── raw/              # Datasets originales sin modificar
 │   ├── processed/        # Datos limpios para modelado
-│   └── external/         # Corpus ecuatoriano construido
+│   └── external/         # Corpus ecuatoriano construido y anotación manual del cuaderno 14
 │
 ├── notebooks/
 │   ├── 01_exploracion_inicial.ipynb        # EDA completo
@@ -61,13 +61,15 @@ fake-news-detection-ecuador/
 │   ├── 09_analisis_linguistico_ecuador.ipynb  # LDA - 8 tópicos corpus Ecuador
 │   ├── 10_bert_pesos_por_clase_cv.ipynb    # BERT con pesos por clase, validación cruzada y líneas base
 │   ├── 11_figuras_articulo.ipynb           # Figuras del artículo en PDF vectorial y conteo de plataformas
-│   └── 12_bert_sin_veredicto_cv.ipynb      # BERT sin palabras de veredicto, mismas particiones del cuaderno 10
+│   ├── 12_bert_sin_veredicto_cv.ipynb      # BERT sin palabras de veredicto, mismas particiones del cuaderno 10
+│   ├── 13_shap_bert_espanol.ipynb          # SHAP y LIME sobre el BERT en español (Colab)
+│   └── 14_validacion_etiquetado.ipynb      # Revisión manual de 100 etiquetas y prueba de sensibilidad
 │
 ├── references/
 │   └── references.bib                      # Referencias del artículo (BibTeX, 16 entradas)
 │
-├── reports/                                # Visualizaciones del EDA y modelos (PNG)
-│   ├── pdf/                                # Figuras del artículo en PDF vectorial (cuaderno 11)
+├── reports/                                # Visualizaciones del EDA y modelos (PNG) y resultados en CSV
+│   ├── pdf/                                # Figuras del artículo en PDF vectorial (cuadernos 11 y 13)
 │   ├── 01_distribucion_basica.png
 │   ├── 02_wordcloud.png
 │   ├── 03_sentimiento.png
@@ -84,7 +86,9 @@ fake-news-detection-ecuador/
 │   ├── 14_bert_corpus_ecuatoriano.png
 │   ├── 15_bert_ecuador_resultados.png    # Comparación invalidada (ver notas de corrección en los cuadernos 07 y 08)
 │   ├── 16_lda_topicos_ecuador.png
-│   └── 17_lda_distribucion_topicos.png
+│   ├── 17_lda_distribucion_topicos.png
+│   ├── shap_bert_es_palabras.csv           # Importancia SHAP por palabra del BERT en español (cuaderno 13)
+│   └── validacion_etiquetas_*.csv          # Resultados, anotaciones y sensibilidad de la validación (cuaderno 14)
 │
 ├── src/
 │   ├── preprocessing.py              # Pipeline de preprocesamiento NLP
@@ -144,7 +148,7 @@ Con pesos por clase, el BERT empata con la regresión logística en F1 macro y d
 
 **Dependencia del vocabulario de veredicto (corpus Ecuador Chequea)**
 
-Las etiquetas se asignaron con reglas de palabras clave aplicadas al propio texto (cuaderno 07), y el 97% de los artículos (1,503 de 1,543) contiene esas palabras. Se repitió la validación cruzada quitando esas palabras (cuadernos 11 y 12):
+Las etiquetas se asignaron con reglas de palabras clave aplicadas al propio texto (`src/scraper_ecuador_chequea.py`), y el 97% de los artículos (1,503 de 1,543) contiene esas palabras. Se repitió la validación cruzada quitando esas palabras (cuadernos 11 y 12):
 
 | Modelo | Entrada | F1 macro | Recall de Verificado |
 |---|---|---|---|
@@ -155,6 +159,22 @@ Las etiquetas se asignaron con reglas de palabras clave aplicadas al propio text
 
 En el BERT la caída de F1 macro (0.020) no se distingue del ruido entre particiones (prueba t pareada, p = 0.52 en F1 macro y p = 0.08 en recall; celda al final del cuaderno 12); la regresión logística baja más. Es una sola corrida, y quitar esas palabras no elimina otras pistas del estilo de las verificaciones. La regresión logística aparece con 0.718 en esta ejecución local y con 0.720 en el cuaderno 10 (Colab).
 
+**Explicabilidad del BERT en español (cuaderno 13)**
+
+Con SHAP sobre 90 artículos de prueba del primer fold, las palabras de veredicto son el 0.90% de las palabras de cada artículo y reciben el 1.41% de la atribución. El modelo se apoya más en negaciones y términos sobre la falta de pruebas («ningún», «existe», «no», «registros») para Desinformación, y en fechas y verbos que narran hechos («febrero», «afirmó», «confirmó») para Verificado. LIME, aplicado a dos artículos, muestra el mismo patrón.
+
+**Validación del etiquetado (cuaderno 14)**
+
+Se revisó a mano, a ciegas, una muestra estratificada de 100 artículos (semilla 42), con intervalos de Wilson al 95%:
+
+| Grupo | n | Aciertos | Proporción (IC 95%) |
+|---|---|---|---|
+| Etiqueta Desinformación | 30 | 30 | 100.0% (88.6 a 100.0) |
+| Etiqueta Verificado | 30 | 22 | 73.3% (55.6 a 85.8) |
+| Descartados con veredicto | 40 | 36 | 90.0% (76.9 a 96.0) |
+
+Los errores en Verificado vienen de dos pasos de la regla: «No es cierto que...» contiene la palabra «cierto», y la inferencia desde el título asigna Verificado cuando aparece «sí» o «si» (85 de los 223 artículos de Verificado entraron por esa vía). Los descartados usaban fórmulas que la regla no reconocía, como «Calificamos esta información como falsa». Al quitar esos 85 artículos, la regresión logística baja de 0.718 a 0.689 en F1 macro; un control que quita 85 artículos de Verificado al azar baja a 0.663 en promedio. Las etiquetas dudosas no inflan las métricas: lo que más limita al modelo es el tamaño de la clase Verificado.
+
 ---
 
 ## Limitaciones conocidas
@@ -162,9 +182,9 @@ En el BERT la caída de F1 macro (0.020) no se distingue del ruido entre partici
 - **Dominio:** Fake & Real News es política de EE. UU. de 2016 y 2017. Fuera de ese dominio, el SVM baja de 99.45% a 49.00% de accuracy.
 - **Fuente y estilo:** en el análisis con SHAP, la palabra "reuters" pesa 2.93 veces más que la siguiente (0.2282 contra 0.0779). Al quitar la fuente de un texto con estilo de agencia, la probabilidad de "real" baja de 91.0% a 73.6% (LIME). El modelo aprendió la fuente y el estilo de redacción, no la veracidad.
 - **Prueba externa:** tiene solo 100 noticias, y las 50 falsas se generaron con un único modelo de lenguaje y una sola instrucción.
-- **Explicabilidad:** SHAP y LIME se aplicaron solo al SVM en inglés, no al modelo en español.
+- **Explicabilidad:** en español, SHAP se calculó sobre un solo fold (90 artículos) y LIME sobre dos artículos, con un modelo reentrenado cuyas métricas difieren ligeramente de las del experimento principal.
 - **Español:** el corpus es pequeño y desbalanceado (14.5% Verificado), y los modelos se entrenaron con el texto de las verificaciones, no con afirmaciones sueltas.
-- **Etiquetas:** las del corpus ecuatoriano se asignaron con reglas de palabras clave y no se midió cuántas son incorrectas. Además, se descartó el 59% de los artículos descargados (2,256 de 3,799) por no tener una etiqueta clara.
+- **Etiquetas:** las del corpus ecuatoriano se asignaron con reglas de palabras clave. Según la revisión de una muestra de 100 artículos (cuaderno 14), cerca de una de cada cuatro etiquetas de Verificado es incorrecta, y la regla descartó el 59% de los artículos descargados (2,256 de 3,799) aunque la mayoría sí tenía veredicto, lo que concentró el corpus en 2025 y 2026. La muestra la revisó una sola persona.
 - **Plataformas:** las verificaciones mencionan Facebook (58.2%), Twitter/X (39.3%) y TikTok (26.2%), pero eso mide menciones en el texto, no el canal por el que circuló el contenido.
 - **Correcciones:** los cuadernos 06, 07, 08 y 09 tienen notas de corrección donde un resultado o una frase inicial quedó superado. Las figuras vigentes del artículo están en el cuaderno 11.
 
@@ -226,8 +246,8 @@ python -m streamlit run dashboard/app.py
 
 El dashboard tiene cuatro secciones, en la barra lateral:
 
-- **Verificar:** detecta el idioma del texto y lo clasifica con el BERT correspondiente (BERT base en inglés: Falsa o Real; BERT multilingüe Ecuador en español: Desinformación o Verificado). Muestra las dos probabilidades y marca como poco concluyentes los resultados por debajo de 65%. En español muestra además los tres temas LDA más cercanos al texto; en inglés ofrece llevar el texto a la sección Explicar.
-- **Explicar:** resalta las palabras que empujaron la decisión del SVM con TF-IDF mediante LIME (modo Rápido de 1,500 variantes o Completo de 5,000, con semilla fija 42) y muestra la importancia global de SHAP. Incluye un par de ejemplos, con y sin la fuente, para mostrar el sesgo hacia "Reuters". Funciona con texto en inglés.
+- **Verificar:** detecta el idioma del texto y lo clasifica con el BERT correspondiente (BERT base en inglés: Falsa o Real; BERT multilingüe Ecuador en español: Desinformación o Verificado). Muestra las dos probabilidades y marca como poco concluyentes los resultados por debajo de 65%. En español muestra además los tres temas LDA más cercanos al texto y un enlace al análisis SHAP del BERT en español; en inglés ofrece llevar el texto a la sección Explicar.
+- **Explicar:** resalta las palabras que empujaron la decisión del SVM con TF-IDF mediante LIME (modo Rápido de 1,500 variantes o Completo de 5,000, con semilla fija 42) y muestra la importancia global de SHAP. Incluye un par de ejemplos, con y sin la fuente, para mostrar el sesgo hacia "Reuters". Funciona con texto en inglés. Al final muestra qué aprendió el BERT en español: las palabras con mayor contribución SHAP media hacia cada clase (cuaderno 13, `reports/shap_bert_es_palabras.csv`).
 - **Temas:** los ocho temas del modelo LDA sobre el corpus ecuatoriano, con sus palabras clave, y una prueba para ver cómo se reparte un texto nuevo entre ellos.
 - **Datos:** cifras de los corpus, tablas de modelos en inglés y en español (con validación cruzada) y los gráficos del análisis.
 
@@ -255,7 +275,9 @@ Para mostrar el logo de la universidad, guarda la imagen como `dashboard/assets/
 - [x] Figuras del artículo en PDF vectorial (notebook 11) y notas de corrección en los cuadernos 06 a 09
 - [x] Chequeo de fuga de etiqueta con regresión logística y BERT (notebooks 11 y 12)
 - [x] Borrador completo del artículo en Overleaf (formato IEEE de la USFQ)
-- [x] Dashboard en local (sin despliegue público; demostración en video)
+- [x] Explicabilidad del BERT en español con SHAP y LIME (notebook 13)
+- [x] Validación manual del etiquetado y prueba de sensibilidad (notebook 14)
+- [x] Dashboard en local (sin despliegue público), con explicabilidad en inglés y en español
 - [ ] Tesis entregada
 
 ---
